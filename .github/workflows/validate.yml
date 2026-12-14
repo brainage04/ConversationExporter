@@ -7,12 +7,12 @@ on:
 
 jobs:
   test:
-    uses: brainage04/AstroShell/.github/workflows/package-test.yml@b181a2e2ded08a05e25ad05487c7683ec2644fa8 # v0.8.0
+    uses: brainage04/AstroShell/.github/workflows/package-test.yml@00803c248519aa531997c97754c085feb39c16ba # v0.10.0
     permissions:
       contents: read
 
   validate:
-    uses: brainage04/AstroShell/.github/workflows/site-validate.yml@b181a2e2ded08a05e25ad05487c7683ec2644fa8 # v0.8.0
+    uses: brainage04/AstroShell/.github/workflows/site-validate.yml@00803c248519aa531997c97754c085feb39c16ba # v0.10.0
     with:
       path: site
     permissions:
