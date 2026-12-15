@@ -13,7 +13,7 @@
     "preview": "astro preview"
   },
   "dependencies": {
-    "@brainage04/astro-shell": "https://codeload.github.com/brainage04/AstroShell/tar.gz/9e0c5808a77a3de2d1926da55b3623023cf1204e",
+    "@brainage04/astro-shell": "https://codeload.github.com/brainage04/AstroShell/tar.gz/670bc63cb6263cd9677bb0c59de983fb5746e5de",
     "@webtui/css": "0.1.10"
   },
   "devDependencies": {
