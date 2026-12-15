@@ -57,7 +57,7 @@ html:root {
   display: flex;
   align-items: center;
   min-height: var(--control-height);
-  padding: 0.55rem 0.8rem;
+  padding: 0.55rem;
   border: 1px solid var(--border-strong);
   background: var(--background0);
   color: var(--accent-highlight);
@@ -75,7 +75,7 @@ pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   margin: 0;
-  padding: 0.75rem 1rem;
+  padding: 0.75rem;
   border: 1px solid var(--border-subtle);
   background: var(--background0);
 }
@@ -109,7 +109,7 @@ td:first-child {
 
 @media (min-width: 641px) {
   :is(th, td) {
-    padding: 0.55rem 0.8rem;
+    padding: 0.55rem;
     text-align: left;
     vertical-align: top;
   }
