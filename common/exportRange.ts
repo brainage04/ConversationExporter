@@ -52,23 +52,16 @@ export type FetchMessagePage = (
 ) => Promise<PageResponse>;
 
 export const EXPORT_LIMITS = {
-    /** At most one history request per this many milliseconds. */
     requestIntervalMs: 1000,
-    /** Retries of one page after Discord answers 429, each waiting at least as long as Discord asks. */
     maxRetries: 3,
-    /** Wait before the first retry when Discord gives no `retry_after`; doubles for each further retry. */
     retryBaseMs: 2000,
-    /** Past this many messages the export stops and asks whether to go on. */
     confirmAfter: 1000,
-    /** An export never collects more messages than this. */
     maxMessages: 10_000,
-    /** Past `confirmAfter`, a progress update is shown each time this many more messages have been fetched. */
     progressEvery: 1000
 };
 
 export type ExportLimits = typeof EXPORT_LIMITS;
 
-/** Thrown when an export is cancelled from the menu or the large-export question is answered with no. */
 export class ExportCancelledError extends Error {
     constructor() {
         super("The conversation export was cancelled");
@@ -76,7 +69,6 @@ export class ExportCancelledError extends Error {
     }
 }
 
-/** Lets the message menu stop a running export; waits end early once it is cancelled. */
 export class ExportCancellation {
     private isCancelled = false;
     private readonly wakers = new Set<() => void>();
@@ -91,7 +83,6 @@ export class ExportCancellation {
         this.wakers.clear();
     }
 
-    /** Waits `ms`, or until cancelled if that comes first. */
     wait(ms: number) {
         if (ms <= 0 || this.isCancelled) return Promise.resolve();
         return new Promise<void>(resolve => {
@@ -142,7 +133,6 @@ function header(headers: unknown, name: string) {
     return Number.isFinite(number) ? number : undefined;
 }
 
-/** The milliseconds Discord asks to wait after a 429 (null for any other failure). */
 function retryAfterMs(error: unknown) {
     const response = error as { status?: number; body?: { retry_after?: unknown; }; headers?: unknown; } | undefined;
     if (response?.status !== 429) return null;
@@ -152,7 +142,6 @@ function retryAfterMs(error: unknown) {
     return seconds && seconds > 0 ? seconds * 1000 : 0;
 }
 
-/** When Discord says the rate limit bucket is empty, the milliseconds until it refills. */
 function bucketResetMs(headers: unknown) {
     if (header(headers, "x-ratelimit-remaining") !== 0) return 0;
     return (header(headers, "x-ratelimit-reset-after") ?? 0) * 1000;
@@ -162,11 +151,6 @@ function formatCount(count: number) {
     return count.toLocaleString("en-US");
 }
 
-/**
- * Fetches the selected range page by page, newest first, at about one request per second. It waits
- * as long as Discord's rate limit answers and headers ask, gives up after a few 429s in a row for one
- * page, asks before going past `confirmAfter` messages, and refuses ranges above `maxMessages`.
- */
 export async function fetchConversationRange(
     selection: ConversationRangeSelection,
     fetchPage: FetchMessagePage,
@@ -212,7 +196,6 @@ export async function fetchConversationRange(
         seenCursors.add(before);
 
         const page = await pacedPage(before);
-        // Cancelling stops after the request that was running.
         if (cancellation.cancelled) throw new ExportCancelledError();
         if (!Array.isArray(page) || page.length === 0) break;
 
