@@ -20,7 +20,9 @@ const installerCommands = [
 <SiteLayout>
   <div class="stack">
     <header class="plugin-hero">
-      <h1><ProjectName name={manifest.name} /></h1>
+      <h1>
+        <ProjectName name={manifest.name} />
+      </h1>
       <p class="lead">{plugin.summary}</p>
       <div class="hero-actions">
         <a class="action-button" href="#revenge">
@@ -127,9 +129,15 @@ const installerCommands = [
                 {plugin.settings.map((setting) => (
                   <tr>
                     <td data-label="Setting">{setting.name}</td>
-                    <td data-label="Default"><span><ProjectName name={setting.defaultValue} /></span></td>
+                    <td data-label="Default">
+                      <span>
+                        <ProjectName name={setting.defaultValue} />
+                      </span>
+                    </td>
                     <td data-label="What it does">
-                      <span><InlineCode text={setting.description} /></span>
+                      <span>
+                        <InlineCode text={setting.description} />
+                      </span>
                     </td>
                   </tr>
                 ))}
