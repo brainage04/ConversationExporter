@@ -1,10 +1,12 @@
 ---
+import ProjectName from '@brainage04/astro-shell/components/ProjectName.astro';
 import SiteLayout from '@brainage04/astro-shell/components/SiteLayout.astro';
 import TerminalPanel from '@brainage04/astro-shell/components/TerminalPanel.astro';
 import { withBase } from '@brainage04/astro-shell/withBase';
 import InlineCode from '../components/InlineCode.astro';
 import { plugin, sourceHref } from '../data/plugin';
 import { readManifest } from '../lib/revengePlugin';
+import { siteConfig } from '../site.config';
 
 const manifest = await readManifest();
 // The site root serves manifest.json and index.js, so the page's own base URL is the Revenge plugin URL.
@@ -19,12 +21,20 @@ const installerCommands = [
 <SiteLayout>
   <div class="stack">
     <header class="plugin-hero">
-      <h1>{manifest.name}</h1>
-      <p class="lead">{plugin.summary}</p>
+      <h1>{siteConfig.siteName}</h1>
+      <p class="lead">
+        <ProjectName name={plugin.summary} />
+      </p>
       <div class="hero-actions">
-        <a class="action-button" href="#revenge">Install on Revenge</a>
-        <a class="action-button" href="#vencord">Install on Vesktop</a>
-        <a class="action-button" href={sourceHref}>Source on GitHub</a>
+        <a class="action-button" href="#revenge">
+          Install on Revenge
+        </a>
+        <a class="action-button" href="#vencord">
+          Install on Vesktop
+        </a>
+        <a class="action-button" href={sourceHref}>
+          Source on GitHub
+        </a>
       </div>
     </header>
 
@@ -32,13 +42,23 @@ const installerCommands = [
       <div class="panel-copy">
         <p>Add the plugin to Revenge on Android with this URL:</p>
         <div class="url-row">
-          <code id="plugin-url">{pluginUrl}</code>
-          <button type="button" class="action-button" id="copy-plugin-url">Copy URL</button>
+          <code id="plugin-url">
+            <span>
+              <ProjectName name={pluginUrl} />
+            </span>
+          </code>
+          <button type="button" class="action-button" id="copy-plugin-url">
+            Copy URL
+          </button>
         </div>
         <p id="copy-status" class="muted" role="status" aria-live="polite"></p>
         <ol>
-          <li>In Discord, open Settings and go to Revenge's <strong>Plugins</strong> page.</li>
-          <li>Tap the install (<strong>+</strong>) button, paste the URL and confirm.</li>
+          <li>
+            In Discord, open Settings and go to Revenge's <strong>Plugins</strong> page.
+          </li>
+          <li>
+            Tap the install (<strong>+</strong>) button, paste the URL and confirm.
+          </li>
           <li>Open the plugin's settings from the same page to change its options.</li>
         </ol>
         <p>Revenge checks this URL for a new version every time Discord starts, so the plugin updates itself.</p>
@@ -48,30 +68,63 @@ const installerCommands = [
     <TerminalPanel title="Install on Vesktop (Vencord)" id="vencord">
       <div class="panel-copy">
         <p>
-          Vencord has no plugin store for third-party plugins, so the plugin is built into Vencord from source. The <a
-            href="https://github.com/brainage04/DiscordPluginInstaller">DiscordPluginInstaller</a
-          > does every step: it clones or updates Vencord next to itself (<code>../VencordWorkspace</code>), copies the
-          plugin in, builds Vencord, installs the build into Vesktop and enables the plugin. It needs Git, Node.js and
-          Corepack (for <code>pnpm</code>).
+          Vencord has no plugin store for third-party plugins, so the plugin is built into Vencord from source. The{' '}
+          <a href="https://github.com/brainage04/DiscordPluginInstaller">
+            <ProjectName name="DiscordPluginInstaller" />
+          </a>{' '}
+          does every step: it clones or updates Vencord next to itself (
+          <code>
+            ../
+            <ProjectName name="VencordWorkspace" />
+          </code>
+          ), copies the plugin in, builds Vencord, installs the build into Vesktop and enables the plugin. It needs Git,
+          Node.js and Corepack (for <code>pnpm</code>).
         </p>
-        <pre><code>{installerCommands}</code></pre>
+        <pre><code>{installerCommands.split(/(\s+)/).map((token) => token.trim() ? <span><ProjectName name={token} /></span> : token)}</code></pre>
         <details>
           <summary>Install by hand instead</summary>
           <ol>
             <li>
               Clone <a href="https://github.com/Vendicated/Vencord">Vencord</a> and run{' '}
-              <code>pnpm install --frozen-lockfile</code> in it.
+              <code>
+                pnpm install <span>--frozen-lockfile</span>
+              </code>{' '}
+              in it.
             </li>
             <li>
               Copy <code>{plugin.vencordEntry}</code>, <code>common/</code> and <code>vencord/</code> from{' '}
               <a href={sourceHref}>this repository</a> into Vencord's{' '}
-              <code>src/userplugins/{plugin.vencordDirectory}/</code>.
+              <code>
+                src/userplugins/
+                <wbr />
+                <ProjectName name={plugin.vencordDirectory} />/
+              </code>
+              .
             </li>
-            <li>Run <code>pnpm build --standalone</code> in Vencord.</li>
             <li>
-              Copy the four <code>vencordDesktop*</code> files from Vencord's <code>dist/</code> into Vesktop's Vencord folder
-              (<code>~/.config/vesktop/sessionData/vencordFiles</code> unless you set a custom Vencord location), restart
-              Vesktop and enable <strong>{manifest.name}</strong> in Vencord's Plugins settings.
+              Run{' '}
+              <code>
+                pnpm build <span>--standalone</span>
+              </code>{' '}
+              in Vencord.
+            </li>
+            <li>
+              Copy the four{' '}
+              <code>
+                <ProjectName name="vencordDesktop" />*
+              </code>{' '}
+              files from Vencord's <code>dist/</code> into Vesktop's Vencord folder (
+              <code>
+                ~/.config/vesktop/
+                <wbr />
+                <ProjectName name="sessionData" />/<wbr />
+                <ProjectName name="vencordFiles" />
+              </code>{' '}
+              unless you set a custom Vencord location), restart Vesktop and enable{' '}
+              <strong>
+                <ProjectName name={manifest.name} />
+              </strong>{' '}
+              in Vencord's Plugins settings.
             </li>
           </ol>
         </details>
@@ -80,79 +133,79 @@ const installerCommands = [
 
     <TerminalPanel title={plugin.cards.title}>
       <div class="grid feature-grid">
-        {
-          plugin.cards.items.map((feature) => (
-            <article class="note-card">
-              <h3>{feature.title}</h3>
-              <p>
-                <InlineCode text={feature.text} />
-              </p>
-            </article>
-          ))
-        }
+        {plugin.cards.items.map((feature) => (
+          <article class="note-card">
+            <h3>{feature.title}</h3>
+            <p>
+              <InlineCode text={feature.text} />
+            </p>
+          </article>
+        ))}
       </div>
     </TerminalPanel>
 
     <TerminalPanel title="Settings">
-      {
-        plugin.settings.length ? (
-          <div class="panel-copy">
-            {plugin.settingsNote && (
-              <p>
-                <InlineCode text={plugin.settingsNote} />
-              </p>
-            )}
-            <div class="table-wrap table-wrap--stack">
-              <table>
-                <thead>
+      {plugin.settings.length ? (
+        <div class="panel-copy">
+          {plugin.settingsNote && (
+            <p>
+              <InlineCode text={plugin.settingsNote} />
+            </p>
+          )}
+          <div class="table-wrap table-wrap--stack">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Setting</th>
+                  <th scope="col">Default</th>
+                  <th scope="col">What it does</th>
+                </tr>
+              </thead>
+              <tbody>
+                {plugin.settings.map((setting) => (
                   <tr>
-                    <th scope="col">Setting</th>
-                    <th scope="col">Default</th>
-                    <th scope="col">What it does</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {plugin.settings.map((setting) => (
-                    <tr>
-                      <td data-label="Setting">{setting.name}</td>
-                      <td data-label="Default">{setting.defaultValue}</td>
-                      <td data-label="What it does">
+                    <td data-label="Setting">{setting.name}</td>
+                    <td data-label="Default">
+                      <span>
+                        <ProjectName name={setting.defaultValue} />
+                      </span>
+                    </td>
+                    <td data-label="What it does">
+                      <span>
                         <InlineCode text={setting.description} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        ) : (
-          <p>
-            <InlineCode text={plugin.settingsNote ?? 'This plugin has no settings.'} />
-          </p>
-        )
-      }
+        </div>
+      ) : (
+        <p>
+          <InlineCode text={plugin.settingsNote ?? 'This plugin has no settings.'} />
+        </p>
+      )}
     </TerminalPanel>
 
-    {
-      plugin.sections.map((section) => (
-        <TerminalPanel title={section.title}>
-          <div class="panel-copy">
-            {section.intro && (
-              <p>
-                <InlineCode text={section.intro} />
-              </p>
-            )}
-            <ul>
-              {section.items.map((item) => (
-                <li>
-                  <InlineCode text={item} />
-                </li>
-              ))}
-            </ul>
-          </div>
-        </TerminalPanel>
-      ))
-    }
+    {plugin.sections.map((section) => (
+      <TerminalPanel title={section.title}>
+        <div class="panel-copy">
+          {section.intro && (
+            <p>
+              <InlineCode text={section.intro} />
+            </p>
+          )}
+          <ul>
+            {section.items.map((item) => (
+              <li>
+                <InlineCode text={item} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      </TerminalPanel>
+    ))}
   </div>
 </SiteLayout>
 

@@ -2,11 +2,13 @@ import type { SiteConfig } from '@brainage04/astro-shell/config';
 import manifest from '../../revenge/manifest.json';
 import { sourceHref } from './data/plugin';
 
+const siteName = manifest.name.replace(/([a-z])([A-Z])/g, '$1 $2');
+
 export const siteConfig = {
-  siteName: manifest.name,
+  siteName,
   description: manifest.description,
   navItems: [
-    { name: manifest.name, href: '/' },
+    { name: siteName, href: '/' },
     { name: 'Main site', href: 'https://brainage04.github.io/', external: true },
   ],
   sourceHref,
