@@ -71,9 +71,23 @@ html:root {
 }
 
 /* Wrapped commands still copy as one command per line. */
+:is(ol, ul) li code {
+  overflow-wrap: normal;
+}
+
+li code span {
+  white-space: nowrap;
+}
+
+pre code span {
+  display: inline-block;
+  max-inline-size: 100%;
+  vertical-align: top;
+}
+
 pre {
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
   margin: 0;
   padding: 0.75rem;
   border: 1px solid var(--border-subtle);

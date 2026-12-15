@@ -81,13 +81,16 @@ const installerCommands = [
           ), copies the plugin in, builds Vencord, installs the build into Vesktop and enables the plugin. It needs Git,
           Node.js and Corepack (for <code>pnpm</code>).
         </p>
-        <pre><code><ProjectName name={installerCommands} /></code></pre>
+        <pre><code>{installerCommands.split(/(\s+)/).map((token) => token.trim() ? <span><ProjectName name={token} /></span> : token)}</code></pre>
         <details>
           <summary>Install by hand instead</summary>
           <ol>
             <li>
               Clone <a href="https://github.com/Vendicated/Vencord">Vencord</a> and run{' '}
-              <code>pnpm install --frozen-lockfile</code> in it.
+              <code>
+                pnpm install <span>--frozen-lockfile</span>
+              </code>{' '}
+              in it.
             </li>
             <li>
               Copy <code>{plugin.vencordEntry}</code>, <code>common/</code> and <code>vencord/</code> from{' '}
@@ -100,7 +103,11 @@ const installerCommands = [
               .
             </li>
             <li>
-              Run <code>pnpm build --standalone</code> in Vencord.
+              Run{' '}
+              <code>
+                pnpm build <span>--standalone</span>
+              </code>{' '}
+              in Vencord.
             </li>
             <li>
               Copy the four{' '}
