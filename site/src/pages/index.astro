@@ -6,6 +6,7 @@ import { withBase } from '@brainage04/astro-shell/withBase';
 import InlineCode from '../components/InlineCode.astro';
 import { plugin, sourceHref } from '../data/plugin';
 import { readManifest } from '../lib/revengePlugin';
+import { siteConfig } from '../site.config';
 
 const manifest = await readManifest();
 // The site root serves manifest.json and index.js, so the page's own base URL is the Revenge plugin URL.
@@ -20,9 +21,7 @@ const installerCommands = [
 <SiteLayout>
   <div class="stack">
     <header class="plugin-hero">
-      <h1>
-        <ProjectName name={manifest.name} />
-      </h1>
+      <h1>{siteConfig.siteName}</h1>
       <p class="lead">
         <ProjectName name={plugin.summary} />
       </p>
