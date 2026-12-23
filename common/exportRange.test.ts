@@ -222,6 +222,85 @@ test("cancelling during the pause between requests ends the export at once", asy
     assert.equal(times.length, 1);
 });
 
+test("rejects the export when the first selected message is missing from history", async t => {
+    const { settle } = useFakeTimers(t);
+    // History whose message at offset 10 (the selected start) was deleted.
+    const source = rawMessages(205).filter((_, offset) => offset !== 10);
+    const fetchPage: FetchMessagePage = async (_channelId, before, limit) => {
+        const end = source.findIndex(message => BigInt(message.id) >= BigInt(before));
+        const stop = end === -1 ? source.length : end;
+        return { body: source.slice(Math.max(0, stop - limit), stop).reverse() };
+    };
+    const { error } = await settle(fetchConversationRange(range(10, 190), fetchPage, controls()));
+    assert.match((error as Error).message, /missing a selected range boundary/);
+});
+
+test("rejects the export when the last selected message is missing from history", async t => {
+    const { settle } = useFakeTimers(t);
+    const source = rawMessages(205).filter((_, offset) => offset !== 190);
+    const fetchPage: FetchMessagePage = async (_channelId, before, limit) => {
+        const end = source.findIndex(message => BigInt(message.id) >= BigInt(before));
+        const stop = end === -1 ? source.length : end;
+        return { body: source.slice(Math.max(0, stop - limit), stop).reverse() };
+    };
+    const { error } = await settle(fetchConversationRange(range(10, 190), fetchPage, controls()));
+    assert.match((error as Error).message, /missing a selected range boundary/);
+});
+
+test("buildConversationExport rejects messages missing a range endpoint", () => {
+    const messages = rawMessages(2).slice(1); // only offset 1; selected range is offsets 0..1
+    assert.throws(
+        () => buildConversationExport({ id: channelId }, range(0, 1), messages),
+        /missing its first or last message/
+    );
+});
+
+test("serializes BigInt values in messages as exact decimal strings", () => {
+    const messages = [{
+        id: messageId(0),
+        channel_id: channelId,
+        attachments: [{ id: 123456789012345678n, filename: "a.png" }],
+        embeds: [{ footer: { text: "x" } }]
+    }];
+    const exported = buildConversationExport(
+        { id: channelId },
+        { channelId, startMessageId: messageId(0), endMessageId: messageId(0) },
+        messages as never
+    );
+    const parsed = JSON.parse(serializeConversationExport(exported));
+    // 123456789012345678 exceeds 2^53, so only an exact string round-trips.
+    assert.equal(parsed.messages[0].attachments[0].id, "123456789012345678");
+    assert.equal(parsed.messages[0].embeds[0].footer.text, "x");
+});
+
+test("serializes messages with circular references by dropping the cycle", () => {
+    const message: Record<string, unknown> = { id: messageId(0), channel_id: channelId, attachments: [] };
+    const attachment: Record<string, unknown> = { id: "attachment-0", message };
+    message.attachments = [attachment];
+    message.self = message;
+    const exported = buildConversationExport(
+        { id: channelId },
+        { channelId, startMessageId: messageId(0), endMessageId: messageId(0) },
+        [message as never]
+    );
+    const parsed = JSON.parse(serializeConversationExport(exported));
+    assert.equal(parsed.messages[0].attachments[0].id, "attachment-0");
+    assert.equal("message" in parsed.messages[0].attachments[0], false);
+    assert.equal("self" in parsed.messages[0], false);
+});
+
+test("serializes a repeated non-circular reference at every occurrence", () => {
+    const attachment = { id: "shared-attachment" };
+    const messages = [
+        { id: messageId(0), channel_id: channelId, attachments: [attachment] },
+        { id: messageId(1), channel_id: channelId, attachments: [attachment] }
+    ];
+    const exported = buildConversationExport({ id: channelId }, range(0, 1), messages as never);
+    const parsed = JSON.parse(serializeConversationExport(exported));
+    assert.equal(parsed.messages[0].attachments[0].id, "shared-attachment");
+    assert.equal(parsed.messages[1].attachments[0].id, "shared-attachment");
+});
+
 test("serializes raw message objects with channel and range metadata", () => {
     const messages = rawMessages(2);
     const selection = {

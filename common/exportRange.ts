@@ -129,8 +129,8 @@ export function orderSelectedMessageIds(startMessageId: string, endMessageId: st
     const start = toSnowflake(startMessageId, "Start message");
     const end = toSnowflake(endMessageId, "End message");
     return start <= end
-        ? { firstMessageId: startMessageId, lastMessageId: endMessageId }
-        : { firstMessageId: endMessageId, lastMessageId: startMessageId };
+        ? { firstMessageId: start.toString(), lastMessageId: end.toString() }
+        : { firstMessageId: end.toString(), lastMessageId: start.toString() };
 }
 
 function header(headers: unknown, name: string) {
@@ -252,6 +252,8 @@ export async function fetchConversationRange(
 
     if (!reachedFirst)
         throw new Error("Discord history ended before the selected start message; no partial export was written");
+    if (!messages.has(firstMessageId) || !messages.has(lastMessageId))
+        throw new Error("Discord history is missing a selected range boundary message; no partial export was written");
 
     return [...messages.values()].sort((left, right) => {
         const leftId = BigInt(left.id);
@@ -273,6 +275,9 @@ export function buildConversationExport(
         selection.startMessageId,
         selection.endMessageId
     );
+    const messageIds = new Set(messages.map(message => message.id));
+    if (!messageIds.has(firstMessageId) || !messageIds.has(lastMessageId))
+        throw new Error("The selected range is missing its first or last message; no partial export was written");
     return {
         schemaVersion: 1,
         exportedAt: exportedAt.toISOString(),
@@ -289,7 +294,19 @@ export function buildConversationExport(
 }
 
 export function serializeConversationExport(value: ConversationExport) {
-    return JSON.stringify(value, null, 2);
+    // Snowflake-sized integers can arrive as BigInt; JSON has no BigInt, and a number would lose precision past 2^53.
+    // A value that repeats an ancestor closes a cycle JSON cannot represent, so that property is dropped; a
+    // value merely shared between siblings is not an ancestor and is serialized at every occurrence.
+    const ancestors: object[] = [];
+    return JSON.stringify(value, function (this: object, _key: string, nested: unknown) {
+        if (typeof nested === "bigint") return nested.toString();
+        if (nested && typeof nested === "object") {
+            while (ancestors.length > 0 && ancestors[ancestors.length - 1] !== this) ancestors.pop();
+            if (ancestors.includes(nested)) return undefined;
+            ancestors.push(nested);
+        }
+        return nested;
+    }, 2);
 }
 
 export function conversationExportFilename(channelId: string, exportedAt = new Date()) {
