@@ -248,11 +248,12 @@ test("rejects the export when the last selected message is missing from history"
 });
 
 test("buildConversationExport rejects messages missing a range endpoint", () => {
-    const messages = rawMessages(2).slice(1); // only offset 1; selected range is offsets 0..1
-    assert.throws(
-        () => buildConversationExport({ id: channelId }, range(0, 1), messages),
-        /missing its first or last message/
-    );
+    for (const messages of [rawMessages(2).slice(1), rawMessages(2).slice(0, 1)]) {
+        assert.throws(
+            () => buildConversationExport({ id: channelId }, range(0, 1), messages),
+            /missing its first or last message/
+        );
+    }
 });
 
 test("serializes BigInt values in messages as exact decimal strings", () => {

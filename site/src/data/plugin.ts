@@ -83,7 +83,7 @@ export const plugin: PluginPage = {
     {
       title: 'Export format',
       intro:
-        'Messages are exported exactly as Discord returns them, oldest first, including both selected messages. If Discord’s history ends before the start message, nothing is copied or saved. The JSON file is one object:',
+        'Messages are exported as Discord returns them, oldest first, including both selected messages. JSON has no big integers, so those are saved as text, and a property that points back to an object around it is left out. If either selected message is missing from Discord’s history, nothing is copied or saved. The JSON file is one object:',
       items: [
         '`schemaVersion`: always `1`.',
         '`exportedAt`: when the export ran, as an ISO 8601 timestamp.',
