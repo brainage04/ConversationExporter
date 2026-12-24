@@ -29,4 +29,4 @@ npm run build   # Revenge build: dist/manifest.json and dist/index.js
 
 ## Licence
 
-GPL-3.0-or-later. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). A Vencord build that includes this plugin is under Vencord's GPL-3.0-or-later as a whole.
