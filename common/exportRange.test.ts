@@ -1,7 +1,7 @@
 /*
  * Vencord, a Discord client mod
  * Copyright (c) 2026 brainage04
- * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-License-Identifier: MIT
  */
 
 import assert from "node:assert/strict";
