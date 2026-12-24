@@ -11,5 +11,11 @@
     "esbuild": "^0.28.2",
     "tsx": "^4.23.16",
     "vendetta-types": "latest"
+  },
+  "//overrides": "vendetta-types pins moment 2.22.2 and has had no release since August 2023. Remove when a vendetta-types release asks for moment 2.31.0 or newer, or when this repo no longer uses vendetta-types.",
+  "overrides": {
+    "vendetta-types": {
+      "moment": "^2.31.0"
+    }
   }
 }
