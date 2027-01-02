@@ -16,6 +16,7 @@ import {
     type FetchMessagePage,
     orderSelectedMessageIds,
     type PageResponse,
+    type RawDiscordMessage,
     serializeConversationExport
 } from "./exportRange";
 
@@ -38,11 +39,11 @@ const range = (start: number, end: number) => ({ channelId, startMessageId: mess
 function history(count: number, respond?: (page: unknown[], call: number) => PageResponse | Promise<PageResponse>) {
     const source = rawMessages(count);
     const times: number[] = [];
-    const fetchPage: FetchMessagePage = async (_channelId, before, limit) => {
+    const fetchPage = async (_channelId: string, before: string, limit: number): Promise<PageResponse> => {
         times.push(Date.now());
         const end = Math.min(source.length, Number(BigInt(before) - BASE_ID));
         const page = source.slice(Math.max(0, end - limit), end).reverse();
-        return respond ? respond(page, times.length) : { body: page };
+        return respond ? await respond(page, times.length) : { body: page };
     };
     return { fetchPage, times };
 }
@@ -91,6 +92,17 @@ test("paginates backward and returns the inclusive range in chronological order"
     assert.deepEqual(messages![0].attachments, [{ id: "attachment-10" }]);
 });
 
+test("accepts a page returned as a bare message array", async t => {
+    const { settle } = useFakeTimers(t);
+    const { fetchPage } = history(205);
+    const bareFetchPage: FetchMessagePage = async (_channelId, beforeMessageId, limit) =>
+        (await fetchPage(_channelId, beforeMessageId, limit)).body as RawDiscordMessage[];
+    const { value: messages } = await settle(fetchConversationRange(range(10, 190), bareFetchPage, controls()));
+
+    assert.equal(messages!.length, 181);
+    assert.equal(messages![0].id, messageId(10));
+});
+
 test("accepts boundaries selected in reverse chronological order", () => {
     assert.deepEqual(orderSelectedMessageIds(messageId(9), messageId(2)), {
         firstMessageId: messageId(2),
@@ -102,6 +114,23 @@ test("rejects partial history instead of silently writing a partial export", asy
     const { settle } = useFakeTimers(t);
     const { error } = await settle(fetchConversationRange(range(1, 150), async () => ({ body: rawMessages(20).slice(10).reverse() }), controls()));
     assert.match((error as Error).message, /no partial export was written/);
+});
+
+test("does not ask before reporting that history ended before the selected start", async t => {
+    const { settle } = useFakeTimers(t);
+    const source = rawMessages(1150).slice(100);
+    const fetchPage: FetchMessagePage = async (_channelId, before, limit) => {
+        const end = source.findIndex(message => BigInt(message.id) >= BigInt(before));
+        const stop = end === -1 ? source.length : end;
+        return { body: source.slice(Math.max(0, stop - limit), stop).reverse() };
+    };
+    const asked: number[] = [];
+    const { error } = await settle(fetchConversationRange(range(0, 1149), fetchPage, controls({
+        confirmLargeExport: async count => { asked.push(count); return true; }
+    })));
+
+    assert.match((error as Error).message, /history ended before the selected start message/);
+    assert.deepEqual(asked, []);
 });
 
 test("requests history at most once per second", async t => {
@@ -124,6 +153,48 @@ test("waits as long as a 429 asks before trying the page again", async t => {
     assert.deepEqual(times, [0, 3500, 4500]);
 });
 
+test("uses a Retry-After header from a 429 response", async t => {
+    const { settle } = useFakeTimers(t);
+    const { fetchPage, times } = history(150, (page, call) =>
+        call === 1
+            ? Promise.reject({ status: 429, headers: { "Retry-After": "3.5" } })
+            : { body: page }
+    );
+    const { value } = await settle(fetchConversationRange(range(0, 149), fetchPage, controls()));
+
+    assert.equal(value!.length, 150);
+    assert.deepEqual(times, [0, 3500, 4500]);
+});
+
+test("waits for the longest retry_after found in a 429 body or headers", async t => {
+    const { settle } = useFakeTimers(t);
+    const { fetchPage, times } = history(150, (page, call) =>
+        call === 1
+            ? Promise.reject({ status: 429, body: { retry_after: "3.5" }, headers: { "retry-after": "2" } })
+            : { body: page }
+    );
+    const { value } = await settle(fetchConversationRange(range(0, 149), fetchPage, controls()));
+
+    assert.equal(value!.length, 150);
+    assert.deepEqual(times, [0, 3500, 4500]);
+});
+
+test("waits for rate limit headers carried by a 429 error", async t => {
+    const { settle } = useFakeTimers(t);
+    const { fetchPage, times } = history(150, (page, call) =>
+        call === 1
+            ? Promise.reject({
+                status: 429,
+                headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset-after": "5" }
+            })
+            : { body: page }
+    );
+    const { value } = await settle(fetchConversationRange(range(0, 149), fetchPage, controls()));
+
+    assert.equal(value!.length, 150);
+    assert.deepEqual(times, [0, 5000, 6000]);
+});
+
 test("gives up after 3 retries of a rate-limited page", async t => {
     const { settle } = useFakeTimers(t);
     const { fetchPage, times } = history(150, () => Promise.reject({ status: 429, body: { retry_after: 0.5 } }));
@@ -143,6 +214,32 @@ test("waits for the rate limit bucket to refill when the headers say it is empty
     await settle(fetchConversationRange(range(0, 249), fetchPage, controls()));
 
     assert.deepEqual(times, [0, 2500, 3500]);
+});
+
+test("reads rate limit headers regardless of case", async t => {
+    const { settle } = useFakeTimers(t);
+    const { fetchPage, times } = history(250, (page, call) => ({
+        body: page,
+        headers: call === 1
+            ? { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset-After": "2.5" }
+            : { "X-RateLimit-Remaining": "4" }
+    }));
+    await settle(fetchConversationRange(range(0, 249), fetchPage, controls()));
+
+    assert.deepEqual(times, [0, 2500, 3500]);
+});
+
+test("waits for the rate limit reset time when only the reset header is present", async t => {
+    const { settle } = useFakeTimers(t);
+    const { fetchPage, times } = history(250, (page, call) => ({
+        body: page,
+        headers: call === 1
+            ? { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "5" }
+            : { "x-ratelimit-remaining": "4" }
+    }));
+    await settle(fetchConversationRange(range(0, 249), fetchPage, controls()));
+
+    assert.deepEqual(times, [0, 5000, 6000]);
 });
 
 test("asks once past 1,000 messages and keeps going when confirmed", async t => {

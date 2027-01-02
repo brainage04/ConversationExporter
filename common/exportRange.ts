@@ -45,11 +45,12 @@ export interface PageResponse {
     headers?: unknown;
 }
 
+/** Fetches one page; clients may resolve the page itself or wrap it in a response with headers. */
 export type FetchMessagePage = (
     channelId: string,
     beforeMessageId: string,
     limit: number
-) => Promise<PageResponse>;
+) => Promise<PageResponse | RawDiscordMessage[]>;
 
 export const EXPORT_LIMITS = {
     /** At most one history request per this many milliseconds. */
@@ -133,29 +134,53 @@ export function orderSelectedMessageIds(startMessageId: string, endMessageId: st
         : { firstMessageId: end.toString(), lastMessageId: start.toString() };
 }
 
+interface RestError {
+    body?: { retry_after?: unknown; } | null;
+    headers?: unknown;
+    status?: number;
+}
+
 function header(headers: unknown, name: string) {
     if (!headers || typeof headers !== "object") return undefined;
-    const value = "get" in headers && typeof headers.get === "function"
-        ? headers.get(name)
-        : (headers as Record<string, unknown>)[name];
-    const number = typeof value === "string" || typeof value === "number" ? Number(value) : NaN;
+    let value: unknown;
+    if ("get" in headers && typeof headers.get === "function") {
+        value = headers.get(name);
+    } else {
+        const record = headers as Record<string, unknown>;
+        const match = name in record
+            ? name
+            : Object.keys(record).find(key => key.toLowerCase() === name.toLowerCase());
+        value = match === undefined ? undefined : record[match];
+    }
+    const number = typeof value === "number"
+        ? value
+        : typeof value === "string" && value.trim() !== ""
+            ? Number(value)
+            : NaN;
     return Number.isFinite(number) ? number : undefined;
 }
 
 /** The milliseconds Discord asks to wait after a 429 (null for any other failure). */
 function retryAfterMs(error: unknown) {
-    const response = error as { status?: number; body?: { retry_after?: unknown; }; headers?: unknown; } | undefined;
+    const response = error as RestError | undefined;
     if (response?.status !== 429) return null;
-    const seconds = typeof response.body?.retry_after === "number"
-        ? response.body.retry_after
-        : header(response.headers, "retry-after");
-    return seconds && seconds > 0 ? seconds * 1000 : 0;
+    const body = response.body?.retry_after;
+    const bodySeconds = typeof body === "number" || typeof body === "string" ? Number(body) : NaN;
+    const headerSeconds = header(response.headers, "retry-after");
+    const seconds = Math.max(
+        Number.isFinite(bodySeconds) ? bodySeconds : 0,
+        headerSeconds ?? 0
+    );
+    return seconds > 0 ? seconds * 1000 : 0;
 }
 
 /** When Discord says the rate limit bucket is empty, the milliseconds until it refills. */
 function bucketResetMs(headers: unknown) {
     if (header(headers, "x-ratelimit-remaining") !== 0) return 0;
-    return (header(headers, "x-ratelimit-reset-after") ?? 0) * 1000;
+    const resetAfter = header(headers, "x-ratelimit-reset-after");
+    if (resetAfter !== undefined) return Math.max(0, resetAfter * 1000);
+    const reset = header(headers, "x-ratelimit-reset");
+    return reset === undefined ? 0 : Math.max(0, reset * 1000 - Date.now());
 }
 
 function formatCount(count: number) {
@@ -195,14 +220,19 @@ export async function fetchConversationRange(
             nextRequestAt = Date.now() + limits.requestIntervalMs;
             try {
                 const response = await fetchPage(selection.channelId, beforeMessageId, 100);
-                nextRequestAt = Math.max(nextRequestAt, Date.now() + bucketResetMs(response?.headers));
-                return response?.body;
+                const wrapped = Array.isArray(response) ? undefined : (response as PageResponse | undefined);
+                nextRequestAt = Math.max(nextRequestAt, Date.now() + bucketResetMs(wrapped?.headers));
+                return Array.isArray(response) ? response : wrapped?.body;
             } catch (error) {
                 const asked = retryAfterMs(error);
                 if (asked === null) throw error;
                 if (retry >= limits.maxRetries)
                     throw new Error("Discord kept rate limiting the export; try again later");
-                nextRequestAt = Math.max(nextRequestAt, Date.now() + Math.max(asked, limits.retryBaseMs * 2 ** retry));
+                const headers = (error as { headers?: unknown; } | undefined)?.headers;
+                nextRequestAt = Math.max(
+                    nextRequestAt,
+                    Date.now() + Math.max(asked, bucketResetMs(headers), limits.retryBaseMs * 2 ** retry)
+                );
             }
         }
     }
@@ -233,6 +263,7 @@ export async function fetchConversationRange(
             reachedFirst = true;
             break;
         }
+        if (page.length < 100) break;
 
         const step = Math.floor(messages.size / limits.progressEvery);
         if (!confirmed && messages.size > limits.confirmAfter) {
@@ -247,7 +278,6 @@ export async function fetchConversationRange(
         }
 
         before = oldestInPage.toString();
-        if (page.length < 100) break;
     }
 
     if (!reachedFirst)
