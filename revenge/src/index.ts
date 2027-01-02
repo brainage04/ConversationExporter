@@ -106,14 +106,15 @@ function channelMetadata(channelId: string): ConversationChannelMetadata {
     const channel = ChannelStore.getChannel(channelId) as ChannelRecord | undefined;
     if (!channel) throw new Error("The selected channel is no longer available");
 
-    const guildName = channel.guild_id
-        ? (GuildStore.getGuild(channel.guild_id) as { name?: string } | undefined)?.name
+    const guildId = channel.guild_id ?? undefined;
+    const guildName = guildId
+        ? (GuildStore.getGuild(guildId) as { name?: string } | undefined)?.name
         : undefined;
     return {
         id: channel.id,
         type: channel.type,
-        name: channel.name,
-        guildId: channel.guild_id,
+        name: channel.name || undefined,
+        guildId,
         guildName,
         recipientIds: channel.recipients
     };
